@@ -270,10 +270,10 @@ fun CourseDetailBottomSheet(
             onDismissRequest()
         },
         title = course.courseName + if (course.classroomName.isNullOrEmpty()) {
-            " - ${course.projectName}"
+            course.projectName?.let { " - $it" }.orEmpty()
         } else {
             "\n"
-        } + " ${course.startTime} - ${course.endTime}",
+        } + if (course.hasValidTime) " ${course.startTime} - ${course.endTime}" else " 时间待定",
         insideMargin = DpSize(16.dp, 24.dp),
         backgroundColor = MiuixTheme.colorScheme.surface
     ) {

@@ -705,7 +705,7 @@ fun CourseTableSingleCourseCard(
                 )
             }
             Text(
-                text = "@${if (course.classroomName.isNullOrBlank()) course.projectName else course.classroomName}",
+                text = "@${if (course.classroomName.isNullOrBlank()) course.projectName ?: "地点待定" else course.classroomName}",
                 fontSize = if (isShowWeekendCourse) 11.sp else 12.sp,
                 fontWeight = FontWeight.Medium,
                 color = textColor.copy(alpha = 0.8f),
