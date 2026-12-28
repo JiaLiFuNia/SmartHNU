@@ -22,7 +22,8 @@ class Constants {
         const val ACADEMIC_APP_URL = "https://jwc.htu.edu.cn/app/"
         const val SECOND_CLASS_URL = "http://dekt.htu.edu.cn/"
 
-        const val SMH_URL = "https://smh.xubohan04.tk/"
+        // Production deployment of JiaLiFuNia/SmartHNU-Website.
+        const val SMH_URL = "https://smarthnu-website-xhands-projects-9ff7de44.vercel.app/"
 
         const val SHOWER_ALIPAY_URL =
             "alipays://platformapi/startapp?appId=20000067&url=https://ur.alipay.com/_3Zz793BHBpUQsAf6r8hLXZ"

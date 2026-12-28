@@ -9,7 +9,10 @@ import com.smart.htu.api.module.HolidayEntity
 import com.smart.htu.api.module.NoticeRes
 import com.smart.htu.api.module.ShareCourseEntity
 import com.smart.htu.api.module.UpdateRes
+import com.smart.htu.api.module.VersionEntity
 import com.smart.htu.api.network.AppService
+import kotlinx.coroutines.CancellationException
+import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -39,6 +42,8 @@ class AppNetworkRepo @Inject constructor(
                     Result.failure(Exception("获取失败，请稍后重试，错误码：${res.code()}"))
                 }
             }
+        } catch (e: IOException) {
+            return Result.failure(IOException("暂时无法分享课表，可先导出为 ICS 文件", e))
         } catch (e: Exception) {
             return Result.failure(e)
         }
@@ -65,6 +70,8 @@ class AppNetworkRepo @Inject constructor(
                     Result.failure(Exception("请稍后重试，错误码：${res.code()}"))
                 }
             }
+        } catch (e: IOException) {
+            return Result.failure(IOException("暂时无法连接课表分享服务，请稍后重试", e))
         } catch (e: Exception) {
             return Result.failure(e)
         }
@@ -111,6 +118,8 @@ class AppNetworkRepo @Inject constructor(
                     Result.failure(Exception("提交失败，请稍后重试，错误码：${res.code()}"))
                 }
             }
+        } catch (e: IOException) {
+            return Result.failure(IOException("无法确认提交结果，可发邮件至 xbh0704@outlook.com", e))
         } catch (e: Exception) {
             return Result.failure(e)
         }
@@ -138,25 +147,23 @@ class AppNetworkRepo @Inject constructor(
         }
     }
 
-    suspend fun updateService(): Result<UpdateRes> {
+    suspend fun updateService(version: VersionEntity = VersionEntity()): Result<UpdateRes> {
         try {
-            val res = appService.getUpdate()
-            return when (res.code()) {
-                200 -> {
-                    val updateRes = res.body()
-                    if (updateRes != null) {
-                        Result.success(updateRes)
-                    } else {
-                        Result.failure(Exception("null"))
-                    }
-                }
-
-                else -> {
-                    Result.failure(Exception("获取失败，请稍后重试，错误码：${res.code()}"))
-                }
+            val update = appService.getUpdate(version).body()
+            if (update != null && update.code == 200 && update.data.versionCode > 0) {
+                return Result.success(update)
             }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // The public release feed is independent of the app server.
+        }
+        return try {
+            Result.success(appService.getLatestRelease().toUpdate(version.versionCode))
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            return Result.failure(e)
+            Result.failure(IOException("暂时无法检查更新，请稍后重试", e))
         }
     }
 

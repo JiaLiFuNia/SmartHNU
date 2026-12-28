@@ -16,7 +16,7 @@ data class NoticeEntity(
     private val expireTime: String,
     val title: String,
     val content: String,
-    val action: String,
+    val action: String?,
     val type: NoticeType
 ) {
     val publishDate: LocalDateTime
