@@ -2,10 +2,14 @@ package com.smart.htu.api.module
 
 import android.util.Log
 import com.google.gson.Gson
+import com.google.gson.JsonDeserializationContext
+import com.google.gson.JsonDeserializer
 import com.google.gson.JsonElement
+import com.google.gson.annotations.JsonAdapter
 import com.google.gson.annotations.SerializedName
 import com.google.gson.reflect.TypeToken
 import kotlinx.serialization.Serializable
+import java.lang.reflect.Type
 import java.time.LocalDate
 import java.time.LocalTime
 
@@ -22,6 +26,7 @@ data class TodayCourseRes(
 )
 
 @Serializable
+@JsonAdapter(CourseJsonAdapter::class)
 data class CourseEntity(
     @SerializedName("ps") private val sortString: String, // 排序
     @SerializedName("qssj") private val startTimeString: String, // 开始时间
@@ -51,6 +56,9 @@ data class CourseEntity(
     val endTime: LocalTime
         get() = LocalTime.parse(endTimeString)
 
+    val hasValidTime: Boolean
+        get() = runCatching { startTime.isBefore(endTime) }.getOrDefault(false)
+
     val startDate: LocalDate
         get() = LocalDate.parse(startDateString)
 
@@ -58,16 +66,59 @@ data class CourseEntity(
         get() = LocalDate.parse(endDateString)
 
     val sortNumber: Int
-        get() = sortString.toInt()
+        get() = sortString.toIntOrNull() ?: sessionList.firstOrNull() ?: Int.MAX_VALUE
 
     val sessionList: List<Int>
-        get() = classTimeCodeDetailed.split(",").mapNotNull { it.toIntOrNull() }
+        get() = classTimeCodeDetailed.split(",").mapNotNull { it.trim().toIntOrNull() }
 
     val dayOfWeek: Int
-        get() = dayOfWeekString.toIntOrNull() ?: 1
+        get() = dayOfWeekString.toIntOrNull() ?: 0
 
     val weekIndex: Int
-        get() = weekIndexString.toIntOrNull() ?: 1
+        get() = weekIndexString.toIntOrNull() ?: 0
+}
+
+// Gson's reflective adapter can bypass Kotlin constructors and leave non-null
+// strings null. Use the same constructor for kbList and today's Retrofit response.
+internal class CourseJsonAdapter : JsonDeserializer<CourseEntity> {
+    override fun deserialize(
+        json: JsonElement,
+        typeOfT: Type,
+        context: JsonDeserializationContext
+    ): CourseEntity {
+        val obj = json.asJsonObject
+        fun text(key: String) = obj.get(key)?.takeIf { it.isJsonPrimitive }?.asString
+        val periods = text("jcdm2").orEmpty().ifBlank {
+            val start = text("ps")?.toIntOrNull()
+            val end = text("pe")?.toIntOrNull()
+            if (start != null && end != null && start in 1..10 && end in start..10)
+                (start..end).joinToString(",")
+            else ""
+        }
+        return CourseEntity(
+            sortString = text("ps").orEmpty(),
+            startTimeString = text("qssj").orEmpty(),
+            endTimeString = text("jssj").orEmpty(),
+            startDateString = text("qsrq").orEmpty(),
+            endDateString = text("jsrq").orEmpty(),
+            assessmentMethod = text("khfsmc").orEmpty(),
+            totalStudents = text("jxbrs")?.toIntOrNull() ?: 0,
+            teachingEnvironment = text("jxhjmc").orEmpty(),
+            courseName = text("kcmc").orEmpty().ifBlank { "未命名课程" },
+            courseEnglishName = text("kcywmc"),
+            teacherName = text("teaxms"),
+            className = text("jxbmc").orEmpty(),
+            classroomName = text("jxcdmc"),
+            classTimeCode = text("jcdm").orEmpty(),
+            buildingName = text("jzwmc"),
+            projectName = text("xmmc"),
+            classTimeCodeDetailed = periods,
+            campus = text("szxqmc"),
+            dayOfWeekString = text("xq").orEmpty(),
+            termString = text("xnxqmc").orEmpty(),
+            weekIndexString = text("zc").orEmpty()
+        )
+    }
 }
 
 data class CourseSchedulePost(
@@ -88,14 +139,32 @@ data class CourseScheduleEntity(
     @SerializedName("rq") private val dateString: String? = "",
 ) {
     val courseSchedule: CourseScheduleData
-        get() = try {
-            val gson = Gson()
+        get() {
             val type = object : TypeToken<CourseScheduleData>() {}.type
-            gson.fromJson(courseScheduleString, type)
-        } catch (e: Exception) {
-            Log.e("TAG666 CourseEntity", "解析课程表失败: ${e.message}")
-            ArrayList()
+            // Let the repository report malformed JSON instead of replacing the cache with an empty week.
+            return requireNotNull(Gson().fromJson<CourseScheduleData>(courseScheduleString, type))
         }
+
+    fun byWeekAndDay(): List<List<List<CourseEntity>>> {
+        val weeks = maxWeek.toInt()
+        require(weeks > 0)
+        val result = List(weeks) { List(7) { mutableListOf<CourseEntity>() } }
+        var received = false
+        var placed = false
+        for (slots in courseSchedule) {
+            for (courses in slots.values) {
+                for (course in courses) {
+                    received = true
+                    val day = result.getOrNull(course.weekIndex - 1)
+                        ?.getOrNull(course.dayOfWeek - 1) ?: continue
+                    day.add(course)
+                    placed = true
+                }
+            }
+        }
+        require(!received || placed) { "课程周次或星期无效，已保留本地课表" }
+        return result
+    }
 
     // 周次
     val weekIndex: Int

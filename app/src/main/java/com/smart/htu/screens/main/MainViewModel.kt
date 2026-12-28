@@ -301,15 +301,14 @@ class MainViewModel @Inject constructor(
         try {
             jwcNetworkRepo.getTodayCourseService()
                 .onSuccess { res ->
-                    val todayCourseList = if (res.courseList.isEmpty())
-                        sharedDataRepo.getTodayCourse()
-                    else
-                        res.courseList.sortedBy { it.sortNumber }
+                    val todayCourseList = res.courseList.filter { it.hasValidTime }
+                        .ifEmpty { sharedDataRepo.getTodayCourse().filter { it.hasValidTime } }
+                        .sortedBy { it.sortNumber }
                     _uiState.update { it.copy(todayCourseList = todayCourseList) }
                 }
                 .onFailure {
                     _uiState.update {
-                        it.copy(todayCourseList = sharedDataRepo.getTodayCourse())
+                        it.copy(todayCourseList = sharedDataRepo.getTodayCourse().filter { it.hasValidTime })
                     }
                 }
         } catch (e: Exception) {

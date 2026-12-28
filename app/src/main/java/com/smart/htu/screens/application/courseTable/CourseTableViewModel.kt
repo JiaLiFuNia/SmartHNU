@@ -17,8 +17,10 @@ import com.smart.htu.repo.JWCNetworkRepo
 import com.smart.htu.repo.SharedDataRepository
 import com.smart.htu.utils.FileUtil.saveTextToFile
 import com.smart.htu.utils.TermUtil.getCurrentTerm
+import com.smart.htu.utils.ToastUtil.showToast
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -214,8 +216,11 @@ class CourseTableViewModel @Inject constructor(
                 }
                 saveCourseScheduleToLocal(PERSONAL_TABLE, res)
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            Log.i("TAG666", "getCourseSchedule: $e")
+            Log.e("CourseTable", "课表保存失败", e)
+            showToast(context, "课表未能保存，请稍后刷新")
         }
     }
 
@@ -283,9 +288,13 @@ class CourseTableViewModel @Inject constructor(
                 .onFailure { e ->
                     onImportFailure(e.message.toString())
                 }
-            _uiState.update { it.copy(isImporting = false) }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            Log.e("TAG666", "importSharedCourseSchedule: 导入课表失败 ${e.message}")
+            Log.e("CourseTable", "课表导入失败", e)
+            onImportFailure("课表导入失败，请稍后重试")
+        } finally {
+            _uiState.update { it.copy(isImporting = false) }
         }
     }
 
@@ -344,6 +353,9 @@ class CourseTableViewModel @Inject constructor(
         }
 
         flattenedCourses.forEach { course ->
+            require(course.hasValidTime && course.sessionList.isNotEmpty()) {
+                "课程时间或节次不完整，请刷新后重试"
+            }
             val startDateTime = ZonedDateTime.of(
                 course.startDate,
                 course.startTime,
@@ -382,22 +394,23 @@ class CourseTableViewModel @Inject constructor(
         return sb.toString()
     }
 
-    fun saveCourseScheduleToLocal(
+    private suspend fun saveCourseScheduleToLocal(
         label: String,
         data: List<List<List<CourseEntity>>>
     ) {
-        viewModelScope.launch {
-            val localData = _uiState.value.localCourseSchedule.toMutableMap()
-            localData[label] = data
-            dataStoreRepo.saveCourseTableData(localData)
-        }
+        dataStoreRepo.saveCourseTableData(_uiState.value.localCourseSchedule + (label to data))
     }
 
     fun deleteLocalCourseSchedule(label: String) {
         viewModelScope.launch {
-            val localData = _uiState.value.localCourseSchedule.toMutableMap()
-            localData.remove(label)
-            dataStoreRepo.saveCourseTableData(localData)
+            try {
+                dataStoreRepo.saveCourseTableData(_uiState.value.localCourseSchedule - label)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e("CourseTable", "课表删除失败", e)
+                showToast(context, "课表删除失败，请稍后重试")
+            }
         }
     }
 

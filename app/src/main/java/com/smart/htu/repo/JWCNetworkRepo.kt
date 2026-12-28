@@ -324,25 +324,10 @@ class JWCNetworkRepo @Inject constructor(
     suspend fun getCourseScheduleService(week: String = ""): Result<List<List<List<CourseEntity>>>> {
         try {
             val res = jwcAppService.getCourseSchedule(CourseSchedulePost(week))
-            val courseSchedule: List<List<List<CourseEntity>>>
             if (res.code != 200) {
                 return Result.failure(Exception(res.message))
             }
-            val weekNum = res.maxWeek // 周数
-            courseSchedule = List(weekNum.toInt()) {
-                List(7) { ArrayList() }
-            }
-            val courseScheduleTemp = res.courseSchedule
-            courseScheduleTemp.forEach {
-                it.forEach { (_, courseList) ->
-                    courseList.forEach { course ->
-                        val weekIndex = course.weekIndex - 1
-                        val weekdayIndex = course.dayOfWeek - 1
-                        courseSchedule[weekIndex][weekdayIndex].add(course)
-                    }
-                }
-            }
-            return Result.success(courseSchedule)
+            return Result.success(res.byWeekAndDay())
         } catch (e: Exception) {
             Log.e("TAG666", "${e.message}")
             return Result.failure(e)
