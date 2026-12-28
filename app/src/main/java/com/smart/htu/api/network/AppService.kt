@@ -3,6 +3,7 @@ package com.smart.htu.api.network
 import com.smart.htu.api.module.ConfigRes
 import com.smart.htu.api.module.FeedbackEntity
 import com.smart.htu.api.module.FeedbackRes
+import com.smart.htu.api.module.GitHubRelease
 import com.smart.htu.api.module.HolidayRes
 import com.smart.htu.api.module.NoticeRes
 import com.smart.htu.api.module.ReceiveSharedData
@@ -25,6 +26,9 @@ interface AppService {
     suspend fun getUpdate(
         @Body versionCode: VersionEntity = VersionEntity()
     ): Response<UpdateRes>
+
+    @GET("https://api.github.com/repos/JiaLiFuNia/SmartHNU/releases/latest")
+    suspend fun getLatestRelease(): GitHubRelease
 
     @GET("holiday")
     suspend fun getHoliday(

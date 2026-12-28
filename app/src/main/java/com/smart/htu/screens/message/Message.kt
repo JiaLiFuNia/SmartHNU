@@ -170,7 +170,7 @@ fun MessageScreen(
                                     },
                                     title = notice.title,
                                     content = notice.content,
-                                    action = notice.action,
+                                    action = notice.action.orEmpty(),
                                     type = notice.type,
                                     navigator = navigator
                                 )

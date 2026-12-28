@@ -394,12 +394,13 @@ class SettingViewModel @Inject constructor(
                 }
         }
         viewModelScope.launch {
-            getUpdate()
+            getUpdate(silent = true)
         }
         calculateCacheSize()
     }
 
     suspend fun getUpdate(
+        silent: Boolean = false,
         onAppUpdate: ((Boolean) -> Unit) = {},
         onCaptchaModelUpdate: ((Boolean) -> Unit) = {}
     ) {
@@ -420,7 +421,7 @@ class SettingViewModel @Inject constructor(
                 onCaptchaModelUpdate(_uiState.value.isCaptchaUpdate)
             }
             .onFailure {
-                showToast(context, "${it.message}")
+                if (!silent) showToast(context, "暂时无法检查更新，请稍后重试")
             }
     }
 

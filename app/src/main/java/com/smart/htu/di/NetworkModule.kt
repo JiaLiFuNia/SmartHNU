@@ -17,6 +17,7 @@ import com.smart.htu.api.network.SecondClassService
 import com.smart.htu.api.network.WeatherService
 import com.smart.htu.di.NetworkModule.ApiConstants.SILICON_BASE_URL
 import com.smart.htu.repo.DataStoreRepo
+import com.smart.htu.utils.Constants.Companion.SMH_URL
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -64,7 +65,7 @@ object NetworkModule {
 
         const val SILICON_BASE_URL = "https://api.siliconflow.cn/"
 
-        const val SMH_BASE_URL = "https://smh.xubohan04.tk/api/"
+        const val SMH_BASE_URL = SMH_URL + "api/"
     }
 
     @Provides

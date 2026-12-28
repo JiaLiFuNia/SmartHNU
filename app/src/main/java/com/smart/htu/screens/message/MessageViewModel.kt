@@ -1,6 +1,5 @@
 package com.smart.htu.screens.message
 
-import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.smart.htu.api.module.JWCNoticeEntity
@@ -90,15 +89,13 @@ class MessageViewModel @Inject constructor(
     }
 
     suspend fun getNotice() {
-        try {
-            appNetworkRepo.getNotice().onSuccess { res ->
-                _uiState.update {
-                    it.copy(noticeList = res.data)
-                }
+        appNetworkRepo.getNotice()
+            .onSuccess { res ->
+                _uiState.update { it.copy(noticeList = res.data) }
             }
-        } catch (e: Exception) {
-            Log.i("TAG666", "getNotice: $e")
-        }
+            .onFailure {
+                _uiState.update { it.copy(noticeList = it.noticeList.orEmpty()) }
+            }
     }
 
     suspend fun getJWCNotice() {
